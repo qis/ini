@@ -12,15 +12,27 @@ A small, opinionated C++23 INI library for user-edited settings.
 * C++23 compiler (tested on GCC 15, LLVM 23 and VS2026)
 
 ## Usage
-The simplest way to use the library is to copy [lib/ini.hpp](lib/ini.hpp)
+The simplest way to use this library is to copy [lib/ini.hpp](lib/ini.hpp)
 and [lib/ini.cpp](lib/ini.cpp) into your project and link against utf8proc.
 No build-system integration or module support is required.
 
-The library can also be installed as a CMake package, which requires CMake 4.5
-or newer and a compiler with C++ module support. This path assumes you are
-already comfortable with configuring, building, and installing CMake projects.
-For module-based use it provides [lib/ini.ccm](lib/ini.ccm), and installation
-exports the `ini::ini` target through `find_package(ini CONFIG)`.
+For module-based use this library provides [lib/ini.ccm](lib/ini.ccm).
+
+This library can also be installed as a CMake package, which requires:
+
+* CMake 4.5 or newer
+* Ninja 1.11 or newer
+* Compiler with C++ module support
+* Standard library with `import std` support
+
+This path assumes you are already comfortable with configuring, building,
+and installing CMake projects. The default build also includes a CLI and
+tests that use `import std`, so disable those options if necessary:
+
+* `-DINI_BUILD_TOOLS=OFF`
+* `-DINI_BUILD_TESTS=OFF`
+
+Installation exports the `ini::ini` target through `find_package(ini CONFIG)`.
 
 ```cpp
 #include "ini.hpp" // or `import ini;`
