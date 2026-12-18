@@ -1314,6 +1314,12 @@ TEST_CASE("skipped section comments") {
   CHECK_MESSAGE(out.str() == "# about good\n[good]\nkey = value\n",
     "comment after invalid section attaches to next section");
 
+  make_ofstream(path) << "[broken\n# dropped\nignored = 1\n# kept\n[good]\nkey = value\n";
+  CHECK_MESSAGE(!c.load(path), "skipped entry fixture loads");
+  std::ostringstream skipped_out;
+  c.save(skipped_out, comments_format);
+  CHECK_MESSAGE(skipped_out.str() == "# kept\n[good]\nkey = value\n", "skipped entry clears earlier comments");
+
   make_ofstream(path) << "[broken\n# dropped\n\n# kept\n[good]\nkey = value\n";
   CHECK_MESSAGE(!c.load(path), "blank reset fixture loads");
   std::ostringstream blank_out;
@@ -1331,6 +1337,38 @@ TEST_CASE("skipped section comments") {
 
   std::error_code ignored;
   std::filesystem::remove(path, ignored);
+}
+
+TEST_CASE("skipped comments reset") {
+  const auto check = [](std::string_view input, std::string_view expected) {
+    ini::config c;
+    std::istringstream in{ std::string{ input } };
+    CHECK_MESSAGE(!c.load(in), "skipped comment fixture loads");
+    std::ostringstream out;
+    c.save(out, comments_format);
+    CHECK_MESSAGE(out.str() == expected, "skipped comment fixture saves");
+  };
+
+  check("[broken\n# first\na = 1\nb = 2\n# second\n[good]\nk = v\n", "# second\n[good]\nk = v\n");
+  check("[broken\n# first\n[broken2\n# second\n[good]\nk = v\n", "# second\n[good]\nk = v\n");
+  check("[broken\n# before\n[also broken\n# after\n[good]\nk = v\n", "# after\n[good]\nk = v\n");
+  check("[broken\n# first\nignored = 1\n\n# second\n[good]\nk = v\n", "# second\n[good]\nk = v\n");
+  check("[broken\n# first\nignored = 1\n# second\n", "");
+
+  std::string bad = "[broken\n# first\nignored = 1\n# bad ";
+  bad += '\xFF';
+  bad += "\n# after\n[good]\nk = v\n";
+  check(bad, "[good]\nk = v\n");
+
+  bad = "[broken\n# bad ";
+  bad += '\xFF';
+  bad += "\n# ignored\nignored = 1\n# kept\n[good]\nk = v\n";
+  check(bad, "# kept\n[good]\nk = v\n");
+
+  std::string nul = "[broken\n# first\nignored = 1\n# bad ";
+  nul.push_back('\0');
+  nul += "\n# after\n[good]\nk = v\n";
+  check(nul, "[good]\nk = v\n");
 }
 
 TEST_CASE("utf8 comments") {

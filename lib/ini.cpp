@@ -900,6 +900,7 @@ std::error_code config::load(std::istream& is, std::streampos size) {
 
     at_start = false;
     if (skip && line[0] != '[') {
+      description.clear();
       skip_comments = false;
       return;
     }
