@@ -1,0 +1,186 @@
+---
+Standard: Latest
+ColumnLimit: 120
+LineEnding: LF
+UseTab: Never
+
+TabWidth: 8
+IndentWidth: 2
+AccessModifierOffset: -2
+ContinuationIndentWidth: 2
+ConstructorInitializerIndentWidth: 0
+IndentRequiresClause: false
+InsertNewlineAtEOF: true
+
+# Functions
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortLambdasOnASingleLine: Empty
+
+# Arguments
+AlignAfterOpenBracket: DontAlign
+AllowAllArgumentsOnNextLine: false
+AllowAllParametersOfDeclarationOnNextLine: false
+PackConstructorInitializers: NextLineOnly
+BinPackParameters: true
+BinPackArguments: true
+
+# Alignment
+AlignArrayOfStructures: Left
+BitFieldColonSpacing: None
+PointerAlignment: Left
+
+# Case
+AllowShortCaseExpressionOnASingleLine: true
+AllowShortCaseLabelsOnASingleLine: false
+AlignConsecutiveShortCaseStatements:
+  Enabled: true
+  AcrossComments: true
+  AcrossEmptyLines: true
+  AlignCaseColons: false
+
+# Breaks
+AllowBreakBeforeNoexceptSpecifier: Never
+AllowShortBlocksOnASingleLine: Empty
+AllowShortCompoundRequirementOnASingleLine: true
+AllowShortIfStatementsOnASingleLine: Never
+AlwaysBreakBeforeMultilineStrings: true
+BreakAfterAttributes: Never
+BreakAfterReturnType: None
+BreakBeforeBinaryOperators: None
+BreakBeforeTernaryOperators: true
+BreakConstructorInitializers: AfterColon
+BreakInheritanceList: AfterColon
+BreakTemplateDeclarations: Yes
+RequiresClausePosition: SingleLine
+
+# Braces
+BreakBeforeBraces: Custom
+BraceWrapping:
+  # Other AfterControlStatement values
+  # break AllowShortCompoundRequirementOnASingleLine.
+  AfterControlStatement: Never
+  AfterFunction: false
+  BeforeCatch: true
+  SplitEmptyFunction: false
+
+Cpp11BracedListStyle: Block
+SpaceInEmptyBraces: Never
+
+# Qualifiers
+QualifierAlignment: Custom
+QualifierOrder: [ friend, static, constexpr, inline, const, type ]
+
+# Preprocessor
+IndentPPDirectives: None
+SkipMacroDefinitionBody: true
+
+# Empty Lines
+EmptyLineBeforeAccessModifier: LogicalBlock
+SeparateDefinitionBlocks: Leave
+MaxEmptyLinesToKeep: 2
+
+# Comments
+AlignTrailingComments:
+  Kind: Always
+  OverEmptyLines: 5
+
+ReflowComments: false
+SpacesBeforeTrailingComments: 2
+
+# Integers
+IntegerLiteralSeparator:
+  Binary: 8
+  BinaryMinDigits: 9
+  Decimal: 3
+  DecimalMinDigits: 4
+  Hex: 8
+  HexMinDigits: 9
+
+# Includes
+SortIncludes: CaseInsensitive
+IncludeBlocks: Preserve
+IncludeCategories:
+  # Relative
+  - Regex: '^"'
+    Priority: 0
+
+  # Project
+  - Regex: '^<ini\.hpp>$'
+    Priority: 1
+
+  # C Standard Library (C++ Wrappers)
+  - Regex: '^<c(assert|ctype|errno|fenv|float|inttypes|limits|locale|math|setjmp|signal|stdarg|stddef|stdint|stdio|stdlib|string|time|uchar|wchar|wctype)>$'
+    Priority: 902
+
+  # C POSIX Library (Directories)
+  - Regex: '^<(arpa|linux|net|netinet|sys)/.*\.h>$'
+    Priority: 100
+
+  # C POSIX Library
+  - Regex: '^<(aio|complex|cpio|devctl|dirent|dlfcn|endian|fcntl|fmtmsg|fnmatch|ftw|glob|grp|io|iconv|langinfo|libgen|libintl|monetary|mqueue|ndbm|netdb|nl_types|poll|pthread|pwd|regex|sched|search|semaphore|spawn|strings|stropts|syslog|tar|termios|trace|ulimit|unistd|utime|utmpx|wordexp)\.h>$'
+    Priority: 300
+
+  # C Standard Library
+  - Regex: '^<(assert|ctype|errno|fenv|float|inttypes|iso646|limits|locale|malloc|math|setjmp|signal|stdalign|stdarg|stdatomic|stdbit|stdbool|stdckdint|stddef|stddefer|stdint|stdio|stdlib|stdmchar|stdnoreturn|string|tgmath|threads|time|uchar|wchar|wctype)\.h>$'
+    Priority: 901
+
+  # Windows Sockets
+  - Regex: '^<(winsock2|ws2tcpip)\.h>$'
+    Priority: 200
+
+  # Windows
+  - Regex: '^<windows\.h>$'
+    Priority: 201
+
+  # Windows NT
+  - Regex: '^<ntstatus\.h>$'
+    Priority: 202
+
+  # Windows Kernel
+  - Regex: '^<winternl\.h>$'
+    Priority: 203
+
+  # Windows Core
+  - Regex: '^<(lmcons|tchar)\.h>$'
+    Priority: 204
+
+  # Windows System
+  - Regex: '^<(bcrypt|ncrypt|pdh|psapi|tlhelp32|wincrypt)\.h>$'
+    Priority: 205
+
+  # Windows Networking
+  - Regex: '^<iphlpapi\.h>$'
+    Priority: 206
+
+  # Windows OLE
+  - Regex: '^<(objbase|ole2)\.h>$'
+    Priority: 207
+
+  # Windows Shell
+  - Regex: '^<(dwmapi|shellapi|shellscalingapi|shlobj.*|shobj.*)\.h>$'
+    Priority: 208
+  - Regex: '^<shlwapi\.h>$'
+    Priority: 209
+  - Regex: '^<shlguid\.h>$'
+    Priority: 210
+
+  # Windows Common Controls
+  - Regex: '^<(commctrl|windowsx)\.h>$'
+    Priority: 211
+
+  # Windows Graphics
+  - Regex: '^<(gdiplus|dwrite|d2d1|d3d11)\.h>$'
+    Priority: 212
+
+  # Windows Registry
+  - Regex: '^<winreg\.h>$'
+    Priority: 213
+
+  # C++ Standard Library
+  - Regex: '^<[^\.\/]+>$'
+    Priority: 900
+
+  # Third Party
+  - Regex: '^<.*\..*>$'
+    Priority: 2
+...

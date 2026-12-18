@@ -1,0 +1,67 @@
+#!/bin/sh
+set -eu
+export LC_ALL=C
+SCRIPT=$(readlink -f -- "${0}" || realpath -- "${0}")
+RES=$(dirname "${SCRIPT}")
+INI=$(dirname "${RES}")
+cd "${INI}" || exit 1
+
+demo=false
+for arg in "$@"; do
+  case "${arg}" in
+    demo)
+      demo=true
+      ;;
+    *)
+      echo "unknown argument: ${arg}" >&2
+      echo "usage: ${0} [demo]" >&2
+      exit 2
+      ;;
+  esac
+done
+
+color_ini() {
+  if command -v highlight >/dev/null 2>&1; then
+    highlight --syntax ini --stdout --out-format=ansi \
+      | LC_ALL=C sed -E ':a; s/(; [^\x1b]*)\x1b\[[0-9;]*m/\1/; ta' \
+      | sed -E 's/\x1b\[00;34m(#)/\x1b[38;5;245m\1/g' \
+      | sed -E 's/; /\x1b[38;5;245m; /' \
+      | sed -E '/[;#]/ s/`([^`]*)`/`\x1b[0m\1\x1b[38;5;245m`/g' \
+      | sed -E '/; /s/$/\x1b[m/'
+  else
+    cat
+  fi
+}
+
+workflows=$(cmake --list-presets=all | sed -n '/Available workflow presets:/,$s/^  "\([^"]*\)".*/\1/p')
+if [ -z "${workflows}" ]; then
+  echo "no workflow presets available" >&2
+  exit 1
+fi
+
+for workflow in ${workflows}; do
+  if [ "${demo}" = false ]; then
+    echo "=== ${workflow} ==="
+    cmake --workflow ${workflow}
+    cmake --install build/${workflow}
+    cmake -B build/${workflow}/import --preset ${workflow} -DINI_IMPORT_TEST=ON
+    cmake --build build/${workflow}/import
+  else
+    if [ ! -f "${INI}/build/${workflow}/CMakeCache.txt" ]; then
+      cmake --preset ${workflow}
+    fi
+    cmake --build --preset ${workflow} --target ini-format
+  fi
+  format="${INI}/build/${workflow}/ini-format"
+  if [ ! -x "${format}" ] && [ -x "${format}.exe" ]; then
+    format="${format}.exe"
+  fi
+  if [ ! -x "${format}" ]; then
+    echo "ini-format not found for ${workflow}" >&2
+    exit 1
+  fi
+  "${format}" "${INI}/res/test.ini" | color_ini
+  if [ "${demo}" = true ]; then
+    break
+  fi
+done

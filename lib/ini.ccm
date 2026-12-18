@@ -1,0 +1,36 @@
+module;
+#if !defined(INI_EXPORTS) && !defined(INI_STATIC)
+#define INI_STATIC
+#endif
+#ifndef INI_MODULE
+#define INI_MODULE
+#endif
+#include "ini.hpp"
+export module ini;
+
+// clang-format off
+
+export namespace ini {
+
+using ::ini::errc;
+using ::ini::category;
+using ::ini::make_error_code;
+
+using ::ini::trim;
+using ::ini::view;
+using ::ini::entry;
+using ::ini::section;
+using ::ini::config;
+
+using ::ini::operator<<;
+
+}  // namespace ini
+
+#ifdef __clang__
+export
+#endif
+template <>
+struct std::is_error_code_enum<ini::errc> : std::true_type {
+};
+
+// clang-format on

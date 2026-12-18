@@ -1,0 +1,24 @@
+@PACKAGE_INIT@
+
+if(NOT TARGET ini::utf8proc)
+  find_package(utf8proc CONFIG QUIET)
+  if(TARGET utf8proc::utf8proc)
+    add_library(ini::utf8proc INTERFACE IMPORTED)
+    target_link_libraries(ini::utf8proc INTERFACE utf8proc::utf8proc)
+  else()
+    find_path(INI_UTF8PROC_INCLUDE_DIR NAMES utf8proc.h PATH_SUFFIXES utf8proc)
+    find_library(INI_UTF8PROC_LIBRARY NAMES utf8proc PATH_SUFFIXES debug)
+    if(NOT INI_UTF8PROC_INCLUDE_DIR OR NOT INI_UTF8PROC_LIBRARY)
+      set(ini_FOUND FALSE)
+      set(ini_NOT_FOUND_MESSAGE "utf8proc was not found")
+      return()
+    endif()
+    add_library(ini::utf8proc UNKNOWN IMPORTED)
+    set_target_properties(ini::utf8proc PROPERTIES
+      INTERFACE_INCLUDE_DIRECTORIES "${INI_UTF8PROC_INCLUDE_DIR}"
+      IMPORTED_LOCATION "${INI_UTF8PROC_LIBRARY}")
+  endif()
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/ini-targets.cmake")
+check_required_components(ini)

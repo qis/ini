@@ -1,0 +1,16 @@
+/*
+.*
+!/lib/
+!/res/
+!/src/
+!/.clangd
+!/.clang-format
+!/.clang-tidy
+!/.editorconfig
+!/.gitattributes
+!/.gitignore
+!/CMakeLists.txt
+!/CMakePresets.json
+!/license.txt
+!/readme.md
+!/vcpkg.json

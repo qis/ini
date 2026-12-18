@@ -1,0 +1,18 @@
+---
+CompileFlags:
+  Add: [ -std=c++23 ]
+  CompilationDatabase: build
+Diagnostics:
+  ClangTidy:
+    FastCheckFilter: None
+  MissingIncludes: None
+  UnusedIncludes: Strict
+InlayHints:
+  Enabled: No
+---
+If:
+  PathMatch: .*\.[ch]$
+CompileFlags:
+  Add: [ -x, c, -std=c23, -fdefer-ts ]
+  Remove: [ -std=c++23 ]
+...

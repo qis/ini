@@ -1,0 +1,55 @@
+#!/bin/sh
+set -eu
+export LC_ALL=C
+SCRIPT=$(readlink -f -- "${0}" || realpath -- "${0}")
+RES=$(dirname "${SCRIPT}")
+INI=$(dirname "${RES}")
+cd "${INI}" || exit 1
+
+all=0
+for arg in "$@"; do
+  case "${arg}" in
+    -a|--all)
+      all=1
+      ;;
+    *)
+      echo "unknown argument: ${arg}" >&2
+      echo "usage: ${0} [-a|--all]" >&2
+      exit 2
+      ;;
+  esac
+done
+
+for dir in lib src; do
+  if [ ! -d "${dir}" ]; then
+    echo "${dir} is missing from ${INI}" >&2
+    exit 1
+  fi
+done
+
+if [ -x "${ACE:-/opt/ace}/bin/clang-format" ]; then
+  clang_format="${ACE:-/opt/ace}/bin/clang-format"
+elif command -v clang-format23 >/dev/null 2>&1; then
+  clang_format=clang-format23
+elif command -v clang-format >/dev/null 2>&1; then
+  clang_format=clang-format
+else
+  echo "clang-format not found" >&2
+  exit 1
+fi
+
+mtime() {
+  stat -c %y -- "${1}" 2>/dev/null || stat -f %Sm -- "${1}"
+}
+
+find lib src -type f \
+  \( -name '*.hpp' -o -name '*.cpp' -o -name '*.ccm' \) \
+  | while IFS= read -r file; do
+    before=$(mtime "${file}")
+    "${clang_format}" -i "${file}"
+    if [ "${before}" != "$(mtime "${file}")" ]; then
+      printf '[x] %s\n' "${file}"
+    elif [ "${all}" -eq 1 ]; then
+      printf '[ ] %s\n' "${file}"
+    fi
+  done
