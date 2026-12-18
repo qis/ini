@@ -1367,6 +1367,31 @@ TEST_CASE("utf8 comments") {
   std::filesystem::remove(path, ignored);
 }
 
+TEST_CASE("comment round trip") {
+  const auto check = [](std::string_view input, std::string_view expected) {
+    ini::config c;
+    std::istringstream in{ std::string{ input } };
+    CHECK_MESSAGE(!c.load(in), "comment fixture loads");
+    std::ostringstream out;
+    c.save(out, comments_format);
+    CHECK_MESSAGE(out.str() == expected, "comment fixture saves");
+
+    ini::config reloaded;
+    std::istringstream again{ out.str() };
+    CHECK_MESSAGE(!reloaded.load(again), "saved comments reload");
+    std::ostringstream out_again;
+    reloaded.save(out_again, comments_format);
+    CHECK_MESSAGE(out_again.str() == expected, "comment round trip is stable");
+  };
+
+  check("# root comment\n", "# root comment\n");
+  check("# root comment\n\nroot = value\n", "# root comment\n\nroot = value\n");
+  check("# section comment\n[sec]\n", "# section comment\n[sec]\n");
+  check("[sec]\n# entry comment\nkey = value\n", "[sec]\n\n# entry comment\nkey = value\n");
+  check("# root comment\n\nroot = value\n# section comment\n[sec]\n# entry comment\nkey = value\n",
+    "# root comment\n\nroot = value\n\n# section comment\n[sec]\n\n# entry comment\nkey = value\n");
+}
+
 TEST_CASE("format") {
   ini::config c;
   c[""]["key"].set("v");

@@ -1164,6 +1164,9 @@ std::error_code config::save(std::ostream& os, const format& options) const {
 
   if (options.comments) {
     std::ranges::for_each(state_->root.description, push);
+    if (!state_->root.description.empty()) {
+      push(std::monostate{});
+    }
   }
   std::ranges::for_each(state_->root.entries, add_entry);
   std::ranges::for_each(state_->sections, add_section);
