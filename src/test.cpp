@@ -1199,6 +1199,7 @@ TEST_CASE("load") {
   auto utf8_good = utf8.find("good");
   const std::string invalid_name(1uz, '\xFF');
   CHECK_MESSAGE(!utf8_good.find(invalid_name), "invalid UTF-8 entry name dropped");
+  CHECK_MESSAGE(!utf8_good.find("bad"), "invalid UTF-8 value dropped");
   CHECK_MESSAGE((utf8_good.find("ok") && utf8_good.find("ok").get() == "yes"), "invalid UTF-8 entry dropped");
   CHECK_MESSAGE((utf8_good.find("after") && utf8_good.find("after").get() == "no"), "invalid UTF-8 comment dropped");
 
@@ -1253,7 +1254,7 @@ TEST_CASE("load") {
   make_ofstream(nul_path).write(nul_content.data(), static_cast<std::streamsize>(nul_content.size()));
   ini::config nul;
   CHECK_MESSAGE(!nul.load(nul_path), "NUL load succeeds");
-  CHECK_MESSAGE(nul[""]["root"].get() == "a", "NUL ends line");
+  CHECK_MESSAGE(!nul[""].find("root"), "NUL invalidates line");
   CHECK_MESSAGE(!nul.contains("ignored"), "NUL content ignored");
 
   std::error_code ignored;
@@ -1265,6 +1266,42 @@ TEST_CASE("load") {
   std::filesystem::remove(bom32, ignored);
   std::filesystem::remove(crlf_path, ignored);
   std::filesystem::remove(nul_path, ignored);
+}
+
+TEST_CASE("nul") {
+  const auto path = g_directory / "load-nul-parts.ini";
+  std::string content = "# bad ";
+  content.push_back('\0');
+  content += "\n[bad";
+  content.push_back('\0');
+  content += "]\n[good] ; ";
+  content.push_back('\0');
+  content += "\nbad";
+  content.push_back('\0');
+  content += " = nope\nvalue = ";
+  content.push_back('\0');
+  content += "\nkept = yes ; ";
+  content.push_back('\0');
+  content += "\n";
+  make_ofstream(path).write(content.data(), static_cast<std::streamsize>(content.size()));
+
+  ini::config c;
+  CHECK_MESSAGE(!c.load(path), "NUL parts fixture loads");
+  CHECK_MESSAGE(!c.find("bad"), "NUL in section name drops section");
+  auto good = c.find("good");
+  const std::string nul_name{ "bad\0", 4 };
+  CHECK_MESSAGE(!good.find(nul_name), "NUL in entry name drops entry");
+  CHECK_MESSAGE(!good.find("value"), "NUL in value drops entry");
+  CHECK_MESSAGE((good.find("kept") && good.find("kept").get() == "yes"), "NUL in inline comment keeps entry");
+
+  std::ostringstream out;
+  c.save(out, comments_format);
+  CHECK_MESSAGE(out.str().find("[good]") != std::string::npos, "NUL in section inline comment keeps section");
+  CHECK_MESSAGE(out.str().find(';') == std::string::npos, "NUL in inline comments dropped");
+  CHECK_MESSAGE(out.str().find("bad") == std::string::npos, "NUL in comments remains dropped");
+
+  std::error_code ignored;
+  std::filesystem::remove(path, ignored);
 }
 
 TEST_CASE("skipped section comments") {

@@ -120,7 +120,7 @@ static inline bool valid_utf8(std::string_view text) {
   while (it < end) {
     utf8proc_int32_t cp{};
     const auto length = utf8proc_iterate(it, end - it, &cp);
-    if (length < 0) {
+    if (length < 0 || cp == 0) {
       return false;
     }
     it += length;
@@ -1001,10 +1001,10 @@ std::error_code config::load(std::istream& is, std::streampos size) {
   };
 
   while (!data.empty()) {
-    constexpr std::string_view eol{ "\r\n\0", 3 };
+    constexpr std::string_view eol{ "\r\n", 2 };
     const auto end = data.find_first_of(eol);
     parse(trim(data.substr(0, end)));
-    if (end == std::string_view::npos || data[end] == '\0') {
+    if (end == std::string_view::npos) {
       break;
     }
     if (data[end] == '\r' && end + 1 < data.size() && data[end + 1] == '\n') {

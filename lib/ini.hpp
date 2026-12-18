@@ -36,16 +36,16 @@
 
 namespace ini {
 
-/// Trims whitespace, newline and NUL on both ends.
+/// Trims whitespace and newline on both ends.
 constexpr std::string_view trim(std::string_view text) noexcept {
-  constexpr std::string_view whitespace{ " \t\f\b\v\r\n\0", 8 };
+  constexpr std::string_view whitespace{ " \t\f\b\v\r\n", 7 };
   if (const auto pos = text.find_first_not_of(whitespace); pos != std::string_view::npos) {
     return text.substr(pos, text.find_last_not_of(whitespace) - pos + 1);
   }
   return {};
 }
 
-/// Trims whitespace, newline and NUL on both ends.
+/// Trims whitespace and newline on both ends.
 constexpr std::string_view trim(const char* text) noexcept {
   return text ? trim(std::string_view{ text }) : std::string_view{};
 }
@@ -515,17 +515,17 @@ public:
   /// Names have their ASCII letters folded to lowercase.
   /// A failed load leaves the config unchanged.
   ///
-  /// Invalid UTF-8 in an in-line comment causes the parser to drop that comment.
-  /// Invalid UTF-8 in a standalone comment causes the parser to drop the entire
+  /// Invalid UTF-8 or NUL in an in-line comment causes the parser to drop that comment.
+  /// Invalid UTF-8 or NUL in a standalone comment causes the parser to drop the entire
   /// pending comment block.
   ///
   /// A trimmed line beginning with `[` is always parsed as a section header.
   /// Invalid section headers (missing `]`, extra brackets, empty name, non-comment
-  /// text after `]` or invalid UTF-8 in the name) cause the parser to disregard
+  /// text after `]` or invalid UTF-8 or NUL in the name) cause the parser to disregard
   /// the whole section, including the preceding comment block.
   ///
   /// Invalid entries (missing `=`, empty name, a comment marker before `=`
-  /// or invalid UTF-8 in the name or value) cause the parser to disregard
+  /// or invalid UTF-8 or NUL in the name or value) cause the parser to disregard
   /// the entry, including the preceding comment block.
   ///
   /// Assumes `size` number of bytes can be read from `is`:
@@ -560,7 +560,7 @@ public:
 
   /// Saves this config to `filename` using the `save(std::ostream& os, ...)` overload.
   /// Symlinks are followed. An application crash may leave behind a corrupted file.
-  /// A file size larger than 64 MiB returns `std::errc::value_too_large`.
+  /// Serialized output larger than 64 MiB returns `std::errc::value_too_large`.
   std::error_code save(const std::filesystem::path& filename,
     const format& options = default_system_format()) const noexcept;
 
