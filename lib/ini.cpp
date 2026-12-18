@@ -49,8 +49,9 @@ const std::error_category& category() noexcept {
 }
 
 static constexpr std::size_t find_size{ 32 };
-static const std::string_view true_text{ "true" };
-static const std::string_view false_text{ "false" };
+static constexpr std::size_t file_size{ 64uz * 1'024 * 1'024 };
+static constexpr std::string_view true_text{ "true" };
+static constexpr std::string_view false_text{ "false" };
 
 static constexpr char lower_ascii(char c) {
   if (c >= 'A' && c <= 'Z') {
@@ -1020,7 +1021,6 @@ std::error_code config::load(std::istream& is, std::streampos size) {
 }
 
 std::error_code config::load(const std::filesystem::path& filename) noexcept {
-  static constexpr auto max_file_size = 64L * 1'024 * 1'024;
   try {
     // Using `FILE` to avoid `std::ifstream` seek/tell failures seen
     // with Clang for MinGW (UCRT) when the executable runs through WSL2.
@@ -1042,7 +1042,7 @@ std::error_code config::load(const std::filesystem::path& filename) noexcept {
     if (size < 0) {
       return file_error();
     }
-    if (size > max_file_size) {
+    if (static_cast<std::size_t>(size) > file_size) {
       return std::make_error_code(std::errc::value_too_large);
     }
     if (std::fseek(file.get(), 0, SEEK_SET) != 0) {
@@ -1279,6 +1279,9 @@ std::error_code config::save(const std::filesystem::path& filename, const format
       return ec;
     }
     const auto data = std::move(ss).str();
+    if (data.size() > file_size) {
+      return std::make_error_code(std::errc::value_too_large);
+    }
 
     // Using `FILE` instead of `std::ofstream` for consistency with `config::load`.
     std::unique_ptr<std::FILE, int (*)(FILE*)> file{

@@ -560,6 +560,7 @@ public:
 
   /// Saves this config to `filename` using the `save(std::ostream& os, ...)` overload.
   /// Symlinks are followed. An application crash may leave behind a corrupted file.
+  /// A file size larger than 64 MiB returns `std::errc::value_too_large`.
   std::error_code save(const std::filesystem::path& filename,
     const format& options = default_system_format()) const noexcept;
 
