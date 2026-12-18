@@ -44,7 +44,7 @@ TEST_CASE("config") {
   const auto& cc = c;
   const auto fs = cc.find("test");
   CHECK_MESSAGE(static_cast<bool>(fs), "const config find view");
-  CHECK_MESSAGE(fs->name() == "test", "config view section name");
+  CHECK_MESSAGE(fs.name() == "test", "config view section name");
   CHECK_MESSAGE(!cc.find("missing"), "missing config find view");
 
   auto root = c[""];
@@ -65,7 +65,7 @@ TEST_CASE("config") {
   const auto& cs = s;
   const auto found = cs.find("key");
   CHECK_MESSAGE(static_cast<bool>(found), "const section find view");
-  CHECK_MESSAGE(found->get() == "value", "view arrow");
+  CHECK_MESSAGE(found.get() == "value", "view value");
 }
 
 TEST_CASE("entry") {
@@ -633,7 +633,7 @@ TEST_CASE("empty") {
   const auto& cc = c;
   const auto root_view = cc.find("");
   CHECK_MESSAGE(static_cast<bool>(root_view), "empty config root view");
-  CHECK_MESSAGE(root_view->name().empty(), "empty config root name");
+  CHECK_MESSAGE(root_view.name().empty(), "empty config root name");
   CHECK_MESSAGE(!cc.find("missing"), "empty config missing view");
 
   auto root = c[""];
@@ -681,9 +681,9 @@ TEST_CASE("invalid defaults") {
 }
 
 TEST_CASE("view") {
-  ini::view<ini::section> empty_section;
+  ini::section_view empty_section;
   CHECK_MESSAGE(!empty_section, "default section view falsy");
-  ini::view<ini::entry> empty_entry;
+  ini::entry_view empty_entry;
   CHECK_MESSAGE(!empty_entry, "default entry view falsy");
 
   ini::config c;
@@ -691,11 +691,10 @@ TEST_CASE("view") {
   const auto& cc = c;
   const auto section = cc.find("sec");
   CHECK_MESSAGE(static_cast<bool>(section), "section view truthy");
-  CHECK_MESSAGE(section->name() == "sec", "section view arrow");
-  const auto entry = section->find("key");
+  CHECK_MESSAGE(section.name() == "sec", "section view name");
+  const auto entry = section.find("key");
   CHECK_MESSAGE(static_cast<bool>(entry), "entry view truthy");
-  CHECK_MESSAGE(entry->get() == "value", "entry view arrow");
-  CHECK_MESSAGE(entry.operator->() != nullptr, "entry view pointer");
+  CHECK_MESSAGE(entry.get() == "value", "entry view value");
 }
 
 TEST_CASE("case insensitive") {

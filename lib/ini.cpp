@@ -313,12 +313,11 @@ static bool has_text(const std::vector<std::string_view>& description) {
   });
 }
 
-
 // ============================================================================
-// entry
+// entry view
 // ============================================================================
 
-struct entry::state {
+struct entry_view::state {
   explicit state(std::vector<char> name) :
   name{ std::move(name) } {}
 
@@ -334,7 +333,7 @@ struct entry::state {
   std::string_view comment;
 };
 
-bool entry::get(bool fallback) const noexcept {
+bool entry_view::get(bool fallback) const noexcept {
   const auto s = get();
   switch (s.size()) {
   case 0:
@@ -384,17 +383,103 @@ bool entry::get(bool fallback) const noexcept {
   return fallback;
 }
 
-float entry::get(float fallback) const noexcept {
+float entry_view::get(float fallback) const noexcept {
   float v{};
   return parse_real(get(), v) ? v : fallback;
 }
 
-double entry::get(double fallback) const noexcept {
+double entry_view::get(double fallback) const noexcept {
   double v{};
   return parse_real(get(), v) ? v : fallback;
 }
 
-std::string_view entry::get() const noexcept {
+std::string_view entry_view::name() const noexcept {
+  return state_ ? std::string_view{ state_->name } : std::string_view{};
+}
+
+bool entry_view::get_signed(std::int64_t& value) const noexcept {
+  const auto s = strip_plus(get());
+  if (!s.empty()) {
+    std::int64_t v{};
+    const auto beg = s.data();
+    const auto end = beg + s.size();
+    const auto [ptr, ec] = std::from_chars(beg, end, v);
+    if (ptr == end) {
+      if (ec == std::errc{ 0 }) {
+        value = v;
+        return true;
+      }
+      if (ec == std::errc::result_out_of_range) {
+        // The `ptr == end` guard guarantees `s` is complete, so `s[0]` is its sign.
+        // clang-format off
+        value = s[0] == '-'
+          ? std::numeric_limits<std::int64_t>::min()
+          : std::numeric_limits<std::int64_t>::max();
+        // clang-format on
+        return true;
+      }
+    }
+  }
+  double v;
+  if (!parse_real(s, v)) {
+    return false;
+  }
+  v = std::round(v);
+  if (v >= 0x1p63) {
+    value = std::numeric_limits<std::int64_t>::max();
+  } else if (v <= -0x1p63) {
+    value = std::numeric_limits<std::int64_t>::min();
+  } else {
+    value = static_cast<std::int64_t>(v);
+  }
+  return true;
+}
+
+bool entry_view::get_unsigned(std::uint64_t& value) const noexcept {
+  auto s = strip_plus(get());
+  const auto negative = !s.empty() && s[0] == '-';
+  if (negative) {
+    s.remove_prefix(1);
+    if (!s.empty() && (s[0] == '-' || s[0] == '+')) {
+      return false;
+    }
+  }
+  if (!s.empty()) {
+    std::uint64_t v{};
+    const auto beg = s.data();
+    const auto end = beg + s.size();
+    const auto [ptr, ec] = std::from_chars(beg, end, v);
+    if (ptr == end) {
+      if (ec == std::errc{ 0 } || ec == std::errc::result_out_of_range) {
+        if (negative) {
+          value = 0;
+        } else {
+          value = ec == std::errc{ 0 } ? v : std::numeric_limits<std::uint64_t>::max();
+        }
+        return true;
+      }
+    }
+  }
+  double v;
+  if (!parse_real(s, v)) {
+    return false;
+  }
+  if (negative) {
+    value = 0;
+    return true;
+  }
+  v = std::round(v);
+  if (v <= 0.0) {
+    value = 0;
+  } else if (v >= 0x1p64) {
+    value = std::numeric_limits<std::uint64_t>::max();
+  } else {
+    value = static_cast<std::uint64_t>(v);
+  }
+  return true;
+}
+
+std::string_view entry_view::get() const noexcept {
   if (!state_) {
     return {};
   }
@@ -406,6 +491,10 @@ std::string_view entry::get() const noexcept {
   }
   return {};
 }
+
+// ============================================================================
+// entry
+// ============================================================================
 
 bool entry::set(bool value) {
   if (!state_) {
@@ -517,92 +606,6 @@ bool entry::clear() noexcept {
   return true;
 }
 
-std::string_view entry::name() const noexcept {
-  return state_ ? std::string_view{ state_->name } : std::string_view{};
-}
-
-bool entry::get_signed(std::int64_t& value) const noexcept {
-  const auto s = strip_plus(get());
-  if (!s.empty()) {
-    std::int64_t v{};
-    const auto beg = s.data();
-    const auto end = beg + s.size();
-    const auto [ptr, ec] = std::from_chars(beg, end, v);
-    if (ptr == end) {
-      if (ec == std::errc{ 0 }) {
-        value = v;
-        return true;
-      }
-      if (ec == std::errc::result_out_of_range) {
-        // The `ptr == end` guard guarantees `s` is complete, so `s[0]` is its sign.
-        // clang-format off
-        value = s[0] == '-'
-          ? std::numeric_limits<std::int64_t>::min()
-          : std::numeric_limits<std::int64_t>::max();
-        // clang-format on
-        return true;
-      }
-    }
-  }
-  double v;
-  if (!parse_real(s, v)) {
-    return false;
-  }
-  v = std::round(v);
-  if (v >= 0x1p63) {
-    value = std::numeric_limits<std::int64_t>::max();
-  } else if (v <= -0x1p63) {
-    value = std::numeric_limits<std::int64_t>::min();
-  } else {
-    value = static_cast<std::int64_t>(v);
-  }
-  return true;
-}
-
-bool entry::get_unsigned(std::uint64_t& value) const noexcept {
-  auto s = strip_plus(get());
-  const auto negative = !s.empty() && s[0] == '-';
-  if (negative) {
-    s.remove_prefix(1);
-    if (!s.empty() && (s[0] == '-' || s[0] == '+')) {
-      return false;
-    }
-  }
-  if (!s.empty()) {
-    std::uint64_t v{};
-    const auto beg = s.data();
-    const auto end = beg + s.size();
-    const auto [ptr, ec] = std::from_chars(beg, end, v);
-    if (ptr == end) {
-      if (ec == std::errc{ 0 } || ec == std::errc::result_out_of_range) {
-        if (negative) {
-          value = 0;
-        } else {
-          value = ec == std::errc{ 0 } ? v : std::numeric_limits<std::uint64_t>::max();
-        }
-        return true;
-      }
-    }
-  }
-  double v;
-  if (!parse_real(s, v)) {
-    return false;
-  }
-  if (negative) {
-    value = 0;
-    return true;
-  }
-  v = std::round(v);
-  if (v <= 0.0) {
-    value = 0;
-  } else if (v >= 0x1p64) {
-    value = std::numeric_limits<std::uint64_t>::max();
-  } else {
-    value = static_cast<std::uint64_t>(v);
-  }
-  return true;
-}
-
 void entry::set_signed(std::int64_t value) {
   char v[24];
   const auto end = std::to_chars(v, v + sizeof(v), value).ptr;
@@ -616,10 +619,10 @@ void entry::set_unsigned(std::uint64_t value) {
 }
 
 // ============================================================================
-// section
+// section view
 // ============================================================================
 
-struct section::state {
+struct section_view::state {
   explicit state(std::vector<char> name) :
   name{ std::move(name) } {}
 
@@ -630,28 +633,36 @@ struct section::state {
   state& operator=(const state& other) = delete;
 
   std::vector<char> name;
-  std::vector<entry::state> entries;
+  std::vector<entry_view::state> entries;
   std::unordered_map<std::string_view, std::size_t> index;
   std::vector<std::string_view> description;
   std::string_view comment;
 };
 
-bool section::contains(std::string_view name) const {
+bool section_view::contains(std::string_view name) const {
   if (!state_) {
     return {};
   }
   return find_name(state_->index, name) != state_->index.end();
 }
 
-view<entry> section::find(std::string_view name) const {
+entry_view section_view::find(std::string_view name) const {
   if (!state_) {
     return {};
   }
   if (const auto it = find_name(state_->index, name); it != state_->index.end()) {
-    return view<entry>{ entry{ &state_->entries[it->second] } };
+    return entry_view{ &state_->entries[it->second] };
   }
   return {};
 }
+
+std::string_view section_view::name() const noexcept {
+  return state_ ? std::string_view{ state_->name } : std::string_view{};
+}
+
+// ============================================================================
+// section
+// ============================================================================
 
 entry section::find(std::string_view name) {
   if (!state_) {
@@ -689,10 +700,6 @@ bool section::clear() {
   return true;
 }
 
-std::string_view section::name() const noexcept {
-  return state_ ? std::string_view{ state_->name } : std::string_view{};
-}
-
 entry section::add(std::string_view name) {
   if (!state_ || !valid_entry_name(name)) {
     return {};
@@ -711,8 +718,8 @@ entry section::add(std::string_view name) {
 // ============================================================================
 
 struct config::state {
-  section::state root{ {} };
-  std::vector<section::state> sections;
+  section_view::state root{ {} };
+  std::vector<section_view::state> sections;
   std::unordered_map<std::string_view, std::size_t> index;
   std::vector<char> data;
 };
@@ -732,15 +739,15 @@ bool config::contains(std::string_view name) const {
   return name.empty() || find_name(state_->index, name) != state_->index.end();
 }
 
-view<section> config::find(std::string_view name) const {
+section_view config::find(std::string_view name) const {
   if (!state_) {
     return {};
   }
   if (name.empty()) {
-    return view<section>{ section{ &state_->root } };
+    return section_view{ &state_->root };
   }
   if (const auto it = find_name(state_->index, name); it != state_->index.end()) {
-    return view<section>{ section{ &state_->sections[it->second] } };
+    return section_view{ &state_->sections[it->second] };
   }
   return {};
 }
@@ -984,7 +991,7 @@ std::error_code config::load(std::istream& is, std::streampos size) {
       description.clear();
       return;
     }
-    entry::state* e = nullptr;
+    entry_view::state* e = nullptr;
     if (const auto it = section->index.find(name_sv); it == section->index.end()) {
       section->index[name_sv] = section->entries.size();
       e = &section->entries.emplace_back(std::move(name));
@@ -1105,13 +1112,13 @@ std::error_code config::save(std::ostream& os, const format& options) const {
   };
 
   struct section_item {
-    const section::state* state{};
+    const section_view::state* state{};
     std::size_t width{};
     std::size_t pad{};
   };
 
   struct entry_item {
-    const entry::state* state{};
+    const entry_view::state* state{};
     std::size_t width{};
     std::size_t pad{};
   };
@@ -1138,7 +1145,7 @@ std::error_code config::save(std::ostream& os, const format& options) const {
     }
   };
 
-  const auto add_entry = [&](const entry::state& e) {
+  const auto add_entry = [&](const entry_view::state& e) {
     const auto described = options.comments && !e.description.empty();
     if (described) {
       ensure_blank();
@@ -1150,7 +1157,7 @@ std::error_code config::save(std::ostream& os, const format& options) const {
     }
   };
 
-  const auto add_section = [&](const section::state& s) {
+  const auto add_section = [&](const section_view::state& s) {
     if (options.comments && !s.description.empty()) {
       ensure_blank();
       std::ranges::for_each(s.description, push);

@@ -17,9 +17,13 @@ using ::ini::category;
 using ::ini::make_error_code;
 
 using ::ini::trim;
-using ::ini::view;
+
+using ::ini::entry_view;
 using ::ini::entry;
+
+using ::ini::section_view;
 using ::ini::section;
+
 using ::ini::config;
 
 using ::ini::operator<<;

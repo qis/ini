@@ -64,9 +64,6 @@ inline std::error_code make_error_code(errc code) noexcept {
   return { static_cast<int>(code), category() };
 }
 
-class INI_API entry;
-class INI_API section;
-
 template <class T, class... U>
 concept none_of = !(std::same_as<T, U> || ...);
 
@@ -76,17 +73,11 @@ concept integer = std::integral<T> && none_of<T, bool, char, wchar_t, char8_t, c
 template <class T>
 concept pointer = std::is_pointer_v<T>;
 
-template <class T>
-concept element = std::same_as<T, entry> || std::same_as<T, section>;
-
-template <element T>
-class view;
-
-// A `name = value` pair.
-class INI_API entry final {
+// An immutable `name = value` pair.
+class INI_API entry_view {
 public:
-  /// Constructs an invalid entry.
-  constexpr entry() noexcept = default;
+  /// Constructs an invalid entry view.
+  constexpr entry_view() noexcept = default;
 
   /// Reads value as bool.
   ///
@@ -99,7 +90,7 @@ public:
   /// - returns `false` if the result is equal to `0.0`
   ///
   /// Returns `fallback` if:
-  /// - this entry is not valid (`operator bool` returns false)
+  /// - this entry view is not valid (`operator bool` returns false)
   /// - value is empty, +/-NaN, or neither a bool word nor a complete number
   ///
   [[nodiscard]] bool get(bool fallback) const noexcept;
@@ -113,7 +104,7 @@ public:
   /// - converts underflow to `0.0f`
   ///
   /// Returns `fallback` (as given) if:
-  /// - this entry is not valid (`operator bool` returns false)
+  /// - this entry view is not valid (`operator bool` returns false)
   /// - value is empty, +/-NaN or not a complete number
   ///
   [[nodiscard]] float get(float fallback) const noexcept;
@@ -127,7 +118,7 @@ public:
   /// - converts underflow to `0.0`
   ///
   /// Returns `fallback` (as given) if:
-  /// - this entry is not valid (`operator bool` returns false)
+  /// - this entry view is not valid (`operator bool` returns false)
   /// - value is empty, +/-NaN or not a complete number
   ///
   [[nodiscard]] double get(double fallback) const noexcept;
@@ -143,7 +134,7 @@ public:
   /// - clamps out-of-range to [min, max] of `T`
   ///
   /// Returns `fallback` if:
-  /// - this entry is not valid (`operator bool` returns false)
+  /// - this entry view is not valid (`operator bool` returns false)
   /// - value is empty, +/-NaN or not a complete number
   ///
   template <integer T>
@@ -170,10 +161,44 @@ public:
   /// Returns value.
   ///
   /// Returns an empty string view if:
-  /// - this entry is not valid (`operator bool` returns false)
+  /// - this entry view is not valid (`operator bool` returns false)
   /// - value is an empty string or string view
   ///
   [[nodiscard]] std::string_view get() const noexcept;
+
+  /// Returns the ASCII-lowercased name.
+  ///
+  /// Returns an empty string view if:
+  /// - this entry view is not valid (`operator bool` returns false)
+  ///
+  [[nodiscard]] std::string_view name() const noexcept;
+
+  /// Returns `true` if this entry view is valid.
+  [[nodiscard]] constexpr explicit operator bool() const noexcept {
+    return state_ != nullptr;
+  }
+
+protected:
+  struct state;
+
+  constexpr explicit entry_view(state* state) noexcept :
+  state_{ state } {}
+
+  state* state_{ nullptr };
+
+private:
+  friend class config;
+  friend class section_view;
+
+  bool get_signed(std::int64_t& value) const noexcept;
+  bool get_unsigned(std::uint64_t& value) const noexcept;
+};
+
+// A mutable `name = value` pair.
+class INI_API entry final : public entry_view {
+public:
+  /// Constructs an invalid entry.
+  constexpr entry() noexcept = default;
 
   /// Writes a bool as `true` or `false`.
   ///
@@ -289,65 +314,26 @@ public:
   ///
   bool clear() noexcept;
 
-  /// Returns the ASCII-lowercased name.
-  ///
-  /// Returns an empty string view if:
-  /// - this entry is not valid (`operator bool` returns false)
-  ///
-  [[nodiscard]] std::string_view name() const noexcept;
-
-  /// Returns `true` if this entry is valid.
-  [[nodiscard]] constexpr explicit operator bool() const noexcept {
-    return state_ != nullptr;
-  }
-
 private:
-  struct state;
-  friend class config;
   friend class section;
 
   constexpr explicit entry(state* state) noexcept :
-  state_{ state } {}
-
-  bool get_signed(std::int64_t& value) const noexcept;
-  bool get_unsigned(std::uint64_t& value) const noexcept;
+  entry_view(state) {}
 
   void set_signed(std::int64_t value);
   void set_unsigned(std::uint64_t value);
-
-  state* state_{ nullptr };
 };
 
-template <>
-class view<entry> {
+// An immutable `[name]` section.
+class INI_API section_view {
 public:
-  constexpr view() noexcept = default;
-
-  explicit view(entry value) noexcept :
-  value_{ value } {}
-
-  [[nodiscard]] constexpr explicit operator bool() const noexcept {
-    return static_cast<bool>(value_);
-  }
-
-  [[nodiscard]] constexpr const entry* operator->() const noexcept {
-    return &value_;
-  }
-
-private:
-  entry value_{};
-};
-
-// A `[name]` section.
-class INI_API section final {
-public:
-  /// Constructs an invalid section.
-  constexpr section() noexcept = default;
+  /// Constructs an invalid section view.
+  constexpr section_view() noexcept = default;
 
   /// Returns true if an entry with name `name` exists.
   ///
   /// Returns `false` if:
-  /// - this section is not valid (`operator bool` returns false)
+  /// - this section view is not valid (`operator bool` returns false)
   /// - no entry with name `name` exists
   ///
   [[nodiscard]] bool contains(std::string_view name) const;
@@ -355,10 +341,42 @@ public:
   /// Returns view to existing entry.
   ///
   /// Returns view to an invalid entry if:
-  /// - this section is not valid (`operator bool` returns false)
+  /// - this section view is not valid (`operator bool` returns false)
   /// - no entry with name `name` exists
   ///
-  [[nodiscard]] view<entry> find(std::string_view name) const;
+  [[nodiscard]] entry_view find(std::string_view name) const;
+
+  /// Returns the ASCII-lowercased section name without brackets.
+  ///
+  /// Returns an empty string view if:
+  /// - this section view is not valid (`operator bool` returns false)
+  ///
+  [[nodiscard]] std::string_view name() const noexcept;
+
+  /// Returns `true` if this section is valid.
+  [[nodiscard]] constexpr explicit operator bool() const noexcept {
+    return state_ != nullptr;
+  }
+
+protected:
+  struct state;
+
+  constexpr explicit section_view(state* state) noexcept :
+  state_{ state } {}
+
+  state* state_{ nullptr };
+
+private:
+  friend class config;
+};
+
+// A mutable `[name]` section.
+class INI_API section final : public section_view {
+public:
+  /// Constructs an invalid section.
+  constexpr section() noexcept = default;
+
+  using section_view::find;
 
   /// Returns existing entry.
   ///
@@ -405,48 +423,13 @@ public:
   ///
   bool clear();
 
-  /// Returns the ASCII-lowercased section name without brackets.
-  ///
-  /// Returns an empty string view if:
-  /// - this section is not valid (`operator bool` returns false)
-  ///
-  [[nodiscard]] std::string_view name() const noexcept;
-
-  /// Returns `true` if this section is valid.
-  [[nodiscard]] constexpr explicit operator bool() const noexcept {
-    return state_ != nullptr;
-  }
-
 private:
-  struct state;
   friend class config;
 
   constexpr explicit section(state* state) noexcept :
-  state_{ state } {}
+  section_view{ state } {}
 
   entry add(std::string_view name);
-
-  state* state_{ nullptr };
-};
-
-template <>
-class view<section> {
-public:
-  constexpr view() noexcept = default;
-
-  explicit view(section value) noexcept :
-  value_{ value } {}
-
-  [[nodiscard]] constexpr explicit operator bool() const noexcept {
-    return static_cast<bool>(value_);
-  }
-
-  [[nodiscard]] constexpr const section* operator->() const noexcept {
-    return &value_;
-  }
-
-private:
-  section value_{};
 };
 
 // An ini file.
@@ -470,7 +453,7 @@ public:
   [[nodiscard]] bool contains(std::string_view name) const;
 
   /// Returns view to existing section, or empty view if missing.
-  [[nodiscard]] view<section> find(std::string_view name) const;
+  [[nodiscard]] section_view find(std::string_view name) const;
 
   /// Returns existing section, or invalid section if missing.
   [[nodiscard]] section find(std::string_view name);
