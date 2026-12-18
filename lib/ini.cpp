@@ -48,6 +48,7 @@ const std::error_category& category() noexcept {
   return value;
 }
 
+static constexpr std::size_t alignment{ 80 };
 static constexpr std::size_t find_size{ 32 };
 static constexpr std::size_t file_size{ 64uz * 1'024 * 1'024 };
 static constexpr std::string_view true_text{ "true" };
@@ -1190,10 +1191,10 @@ std::error_code config::save(std::ostream& os, const format& options) const {
       for (const auto i : block) {
         auto& line = lines[i];
         if (auto s = std::get_if<section_item>(&line)) {
-          s->pad = widest - s->width + 2;
+          s->pad = s->width < widest ? widest - s->width + 2 : 2;
         } else {
           auto& e = std::get<entry_item>(line);
-          e.pad = widest - e.width + 2;
+          e.pad = e.width < widest ? widest - e.width + 2 : 2;
         }
       }
       block.clear();
@@ -1208,12 +1209,16 @@ std::error_code config::save(std::ostream& os, const format& options) const {
       }
       if (auto s = std::get_if<section_item>(&line)) {
         s->width = length(s->state->name) + 2;
-        widest = std::max(widest, s->width);
+        if (s->width <= alignment) {
+          widest = std::max(widest, s->width);
+        }
       } else {
         auto& e = std::get<entry_item>(line);
         const auto value = value_text(e.state->value);
         e.width = length(e.state->name) + 2 + (value.empty() ? 0 : 1 + length(value));
-        widest = std::max(widest, e.width);
+        if (e.width <= alignment) {
+          widest = std::max(widest, e.width);
+        }
       }
       block.emplace_back(i);
     }

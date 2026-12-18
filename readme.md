@@ -40,7 +40,8 @@ Installation exports the `ini::ini` target through `find_package(ini CONFIG)`.
 int main() {
   ini::config config;
   if (const std::error_code ec = config.load("config.ini")) {
-    // handle missing/invalid file
+    // Handle std::errc::value_too_large by using your defaults.
+    // Handle open/read file errors.
   }
 
   auto video = config["video"];
@@ -50,7 +51,11 @@ int main() {
   const auto width = video["width"].get(0);
   const auto fullscreen = video["fullscreen"].get(false);
 
-  config.save("config.ini");
+  if (const std::error_code ec = config.save("config.ini")) {
+    // Handle std::errc::value_too_large by saving the file
+    // without comments or generating it from scratch.
+    // Handle open/write file errors.
+  }
 }
 ```
 

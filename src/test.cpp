@@ -896,6 +896,22 @@ TEST_CASE("write alignment") {
   std::filesystem::remove(path, ignored);
 }
 
+TEST_CASE("long alignment") {
+  const auto path = g_directory / "long-alignment.ini";
+  const std::string long_value(81, 'x');
+  make_ofstream(path) << "[s]\nshort = 1 ; short comment\nlong = " << long_value << " ; long comment\n";
+
+  ini::config c;
+  CHECK_MESSAGE(!c.load(path), "long alignment fixture loads");
+  std::ostringstream out;
+  c.save(out, comments_format);
+  CHECK_MESSAGE(out.str() == "[s]\nshort = 1  ; short comment\nlong = " + long_value + "  ; long comment\n",
+    "over-limit lines do not widen alignment");
+
+  std::error_code ignored;
+  std::filesystem::remove(path, ignored);
+}
+
 TEST_CASE("entry section spacing") {
   const auto path = g_directory / "entry-section-spacing.ini";
   make_ofstream(path) << "[video]\n[audio]\n[long section name 1]\nk=v\n";
