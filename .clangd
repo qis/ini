@@ -8,4 +8,9 @@ Diagnostics:
   UnusedIncludes: Strict
 InlayHints:
   Enabled: No
+---
+If:
+  PathMatch: src/doctest\.h$
+Index:
+  Background: Skip
 ...

@@ -17,12 +17,14 @@ AllowShortFunctionsOnASingleLine: Empty
 AllowShortLambdasOnASingleLine: Empty
 
 # Arguments
-AlignAfterOpenBracket: DontAlign
+AlignAfterOpenBracket: false
 AllowAllArgumentsOnNextLine: false
 AllowAllParametersOfDeclarationOnNextLine: false
 PackConstructorInitializers: NextLineOnly
-BinPackParameters: true
-BinPackArguments: true
+PackParameters:
+  BinPack: BinPack
+PackArguments:
+  BinPack: OnePerLine
 
 # Alignment
 AlignArrayOfStructures: Left
@@ -45,7 +47,7 @@ AllowShortCompoundRequirementOnASingleLine: true
 AllowShortIfStatementsOnASingleLine: Never
 AlwaysBreakBeforeMultilineStrings: true
 BreakAfterAttributes: Never
-BreakAfterReturnType: None
+BreakAfterReturnType: Automatic
 BreakBeforeBinaryOperators: None
 BreakBeforeTernaryOperators: true
 BreakConstructorInitializers: AfterColon
@@ -90,11 +92,11 @@ SpacesBeforeTrailingComments: 2
 # Integers
 IntegerLiteralSeparator:
   Binary: 8
-  BinaryMinDigits: 9
+  BinaryMinDigitsInsert: 9
   Decimal: 3
-  DecimalMinDigits: 4
+  DecimalMinDigitsInsert: 4
   Hex: 8
-  HexMinDigits: 9
+  HexMinDigitsInsert: 9
 
 # Includes
 SortIncludes: CaseInsensitive

@@ -1032,7 +1032,7 @@ std::error_code config::load(const std::filesystem::path& filename) noexcept {
       return ec ? ec : std::make_error_code(std::errc::io_error);
     }
     std::ifstream is;
-    is.exceptions(std::ios::badbit);
+    is.exceptions(std::ios::badbit | std::ios::failbit);
     is.open(filename, std::ios::binary);
     return load(is, static_cast<std::streamsize>(file_size));
   }

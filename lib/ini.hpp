@@ -592,11 +592,6 @@ private:
   std::unique_ptr<state> state_{ nullptr };
 };
 
-/// Writes entry name and value.
-inline std::ostream& operator<<(std::ostream& os, const entry_view& e) {
-  return os << e.name() << " = " << e.get();
-}
-
 /// Writes config using LF line endings, without UTF-8 BOM and without comments.
 inline std::ostream& operator<<(std::ostream& os, const config& config) {
   [[maybe_unused]] const auto ec = config.save(os, { .comments = false });
