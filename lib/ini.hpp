@@ -494,6 +494,7 @@ public:
 
   /// Reads `is` as a UTF-8 INI file, replacing this config on success.
   /// Skips UTF-8 BOM. UTF-16/32 BOM returns `ini::errc::invalid_encoding`.
+  /// Input larger than a non-negative `limit` returns `std::errc::value_too_large`.
   /// All previous sections, entries and views are invalidated.
   /// Names have their ASCII letters folded to lowercase.
   /// A failed load leaves the config unchanged.
@@ -511,13 +512,9 @@ public:
   /// or invalid UTF-8 or NUL in the name or value) cause the parser to disregard
   /// the entry, including the preceding comment block.
   ///
-  /// Assumes `size` number of bytes can be read from `is`:
-  /// - if `size` is positive, ignores data after that many bytes
-  /// - if `size` is negative, reads `is` until the end
-  ///
   /// Exceptions: Failed allocations and `is` operations may throw.
   ///
-  std::error_code load(std::istream& is, std::streampos size = -1);
+  std::error_code load(std::istream& is, std::streamsize limit = -1);
 
   /// Loads `filename` using the `load(std::istream& is)` overload.
   /// Files larger than 64 MiB return `std::errc::value_too_large`.

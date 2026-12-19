@@ -6,9 +6,10 @@
 #include <array>
 #include <bit>
 #include <charconv>
-#include <functional>
+#include <fstream>
 #include <memory>
 #include <new>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 #include <unordered_map>
@@ -16,10 +17,8 @@
 #include <variant>
 #include <vector>
 #include <cassert>
-#include <cerrno>
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
 #include <cstring>
 
 namespace ini {
@@ -719,10 +718,10 @@ entry section::add(std::string_view name) {
 // ============================================================================
 
 struct config::state {
+  std::vector<char> data;
   section_view::state root{ {} };
   std::vector<section_view::state> sections;
   std::unordered_map<std::string_view, std::size_t> index;
-  std::vector<char> data;
 };
 
 config::config() :
@@ -808,48 +807,45 @@ section config::add(std::string_view name) {
 }
 
 // ============================================================================
-// io helper functions
-// ============================================================================
-
-static std::error_code file_error() noexcept {
-  return errno != 0 ? std::error_code{ errno, std::generic_category() } : std::make_error_code(std::errc::io_error);
-}
-
-// ============================================================================
 // config::load
 // ============================================================================
 
-std::error_code config::load(std::istream& is, std::streampos size) {
-  auto s = std::make_unique<state>();
-  if (size == 0) {
-    state_ = std::move(s);
-    return {};
-  }
+std::error_code config::load(std::istream& is, std::streamsize limit) {
   if (!is) {
     return std::make_error_code(std::errc::io_error);
   }
-  if (size > 0) {
-    s->data.resize(static_cast<std::size_t>(size));
-    is.read(s->data.data(), size);
-    if (is.bad() || is.gcount() != static_cast<std::streamsize>(size)) {
+  auto buf = is.rdbuf();
+  if (!buf) {
+    return std::make_error_code(std::errc::io_error);
+  }
+  auto s = std::make_unique<state>();
+
+  // Use the stream size when seekable, otherwise read in chunks.
+  const auto neg = std::streampos(-1);
+  const auto cur = buf->pubseekoff(0, std::ios::cur, std::ios::in);
+  const auto end = (cur != neg) ? buf->pubseekoff(0, std::ios::end, std::ios::in) : neg;
+  if (cur != neg && end != neg && end >= cur && buf->pubseekpos(cur, std::ios::in) != neg) {
+    if (limit >= 0 && end - cur > static_cast<std::streampos>(limit)) {
+      return std::make_error_code(std::errc::value_too_large);
+    }
+    s->data.resize(static_cast<std::size_t>(end - cur));
+    s->data.resize(static_cast<std::size_t>(buf->sgetn(s->data.data(), static_cast<std::streamsize>(s->data.size()))));
+    if (buf->sgetc() != std::char_traits<char>::eof()) {
       return std::make_error_code(std::errc::io_error);
     }
   } else {
-    constexpr auto chunk_size = 64uz * 1'024;
-    auto total_read = 0uz;
-    while (is) {
-      s->data.resize(total_read + chunk_size);
-      is.read(s->data.data() + total_read, chunk_size);
-      if (is.bad()) {
-        return std::make_error_code(std::errc::io_error);
-      }
-      const auto bytes_read = static_cast<std::size_t>(is.gcount());
-      total_read += bytes_read;
-      if (bytes_read < chunk_size) {
-        break;
+    char chunk[8'192];
+    std::streamsize n;
+    while ((n = buf->sgetn(chunk, sizeof(chunk))) > 0) {
+      s->data.append_range(std::span{ chunk, static_cast<std::size_t>(n) });
+      if (limit >= 0 && s->data.size() > static_cast<std::size_t>(limit)) {
+        return std::make_error_code(std::errc::value_too_large);
       }
     }
-    s->data.resize(total_read);
+    if (buf->sgetc() != std::char_traits<char>::eof()) {
+      return std::make_error_code(std::errc::io_error);
+    }
+    s->data.shrink_to_fit();
   }
 
   std::string_view data{ s->data };
@@ -1031,46 +1027,14 @@ std::error_code config::load(std::istream& is, std::streampos size) {
 
 std::error_code config::load(const std::filesystem::path& filename) noexcept {
   try {
-    // Using `FILE` to avoid `std::ifstream` seek/tell failures seen
-    // with Clang for MinGW (UCRT) when the executable runs through WSL2.
-    std::unique_ptr<std::FILE, int (*)(FILE*)> file{
-#ifdef _WIN32
-      _wfopen(filename.c_str(), L"rb"),
-#else
-      std::fopen(filename.c_str(), "rb"),
-#endif
-      std::fclose,
-    };
-    if (!file) {
-      return file_error();
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(filename, ec)) {
+      return ec ? ec : std::make_error_code(std::errc::io_error);
     }
-    if (std::fseek(file.get(), 0, SEEK_END) != 0) {
-      return file_error();
-    }
-    const auto size = std::ftell(file.get());
-    if (size < 0) {
-      return file_error();
-    }
-    if (static_cast<std::size_t>(size) > file_size) {
-      return std::make_error_code(std::errc::value_too_large);
-    }
-    if (std::fseek(file.get(), 0, SEEK_SET) != 0) {
-      return file_error();
-    }
-    std::string data(static_cast<std::size_t>(size), '\0');
-    std::size_t total = 0;
-    while (total < data.size()) {
-      const auto n = std::fread(data.data() + total, 1, data.size() - total, file.get());
-      total += n;
-      if (n == 0) {
-        return std::ferror(file.get()) != 0 ? file_error() : std::make_error_code(std::errc::io_error);
-      }
-    }
-    if (std::fclose(file.release()) != 0) {
-      return file_error();
-    }
-    std::istringstream ss{ std::move(data) };
-    return load(ss, static_cast<std::streampos>(size));
+    std::ifstream is;
+    is.exceptions(std::ios::badbit);
+    is.open(filename, std::ios::binary);
+    return load(is, static_cast<std::streamsize>(file_size));
   }
   catch (const std::bad_alloc& e) {
     return std::make_error_code(std::errc::not_enough_memory);
@@ -1290,42 +1254,17 @@ std::error_code config::save(const std::filesystem::path& filename, const format
     return std::make_error_code(std::errc::invalid_argument);
   }
   try {
-    std::ostringstream ss;
+    std::stringstream ss;
     if (const auto ec = save(ss, options)) {
       return ec;
     }
-    const auto data = std::move(ss).str();
-    if (data.size() > file_size) {
+    if (ss.tellp() > file_size) {
       return std::make_error_code(std::errc::value_too_large);
     }
-
-    // Using `FILE` instead of `std::ofstream` for consistency with `config::load`.
-    std::unique_ptr<std::FILE, int (*)(FILE*)> file{
-#ifdef _WIN32
-      _wfopen(filename.c_str(), L"wb"),
-#else
-      std::fopen(filename.c_str(), "wb"),
-#endif
-      std::fclose,
-    };
-    if (!file) {
-      return file_error();
-    }
-
-    std::size_t total = 0;
-    while (total < data.size()) {
-      const auto n = std::fwrite(data.data() + total, 1, data.size() - total, file.get());
-      total += n;
-      if (n == 0) {
-        return file_error();
-      }
-    }
-    if (std::fflush(file.get()) != 0) {
-      return file_error();
-    }
-    if (std::fclose(file.release()) != 0) {
-      return file_error();
-    }
+    std::ofstream os;
+    os.exceptions(std::ios::badbit | std::ios::failbit);
+    os.open(filename, std::ios::binary | std::ios::trunc);
+    os << ss.rdbuf();
   }
   catch (const std::bad_alloc& e) {
     return std::make_error_code(std::errc::not_enough_memory);

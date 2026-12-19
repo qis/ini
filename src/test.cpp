@@ -1084,13 +1084,13 @@ TEST_CASE("stream errors") {
   ini::config c;
   c[""]["keep"].set("value");
 
-  std::istringstream too_short{ "x" };
-  CHECK_MESSAGE(c.load(too_short, 2) == std::make_error_code(std::errc::io_error), "short read fails");
-  CHECK_MESSAGE(c[""]["keep"].get() == "value", "short read keeps state");
+  std::istringstream too_large{ "abc" };
+  CHECK_MESSAGE(c.load(too_large, 2) == std::make_error_code(std::errc::value_too_large), "stream limit fails");
+  CHECK_MESSAGE(c[""]["keep"].get() == "value", "limited load keeps state");
 
   std::istringstream bad;
   bad.setstate(std::ios::failbit);
-  CHECK_MESSAGE(c.load(bad, 1) == std::make_error_code(std::errc::io_error), "failed load stream");
+  CHECK_MESSAGE(c.load(bad) == std::make_error_code(std::errc::io_error), "failed load stream");
 
   std::ostringstream failed;
   failed.setstate(std::ios::failbit);
@@ -1104,14 +1104,17 @@ TEST_CASE("stream load") {
   CHECK_MESSAGE(c[""]["root"].get() == "r", "stream root entry");
   CHECK_MESSAGE(c["sec"]["key"].get() == "value", "stream section entry");
 
-  std::istringstream limited{ "root = r\nignored = no\n" };
-  CHECK_MESSAGE(!c.load(limited, 9), "sized stream load succeeds");
-  CHECK_MESSAGE(c[""]["root"].get() == "r", "sized stream root entry");
-  CHECK_MESSAGE(!c[""].contains("ignored"), "sized stream stops at size");
+  std::istringstream limited{ "root = r\n" };
+  CHECK_MESSAGE(!c.load(limited, 9), "limited stream load succeeds");
+  CHECK_MESSAGE(c[""]["root"].get() == "r", "limited stream root entry");
 
   c["old"]["key"].set("value");
+  std::istringstream oversized{ "root = r\nignored = no\n" };
+  CHECK_MESSAGE(c.load(oversized, 9) == std::make_error_code(std::errc::value_too_large), "oversized stream fails");
+  CHECK_MESSAGE(c["old"]["key"].get() == "value", "oversized load keeps state");
+
   std::istringstream empty;
-  CHECK_MESSAGE(!c.load(empty, 0), "empty stream load succeeds");
+  CHECK_MESSAGE(!c.load(empty, 0), "zero limit empty stream succeeds");
   CHECK_MESSAGE(!c.contains("old"), "empty stream replaces state");
 }
 

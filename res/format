@@ -9,12 +9,12 @@ cd "${INI}" || exit 1
 all=0
 for arg in "$@"; do
   case "${arg}" in
-    -a|--all)
+    -v|--verbose)
       all=1
       ;;
     *)
       echo "unknown argument: ${arg}" >&2
-      echo "usage: ${0} [-a|--all]" >&2
+      echo "usage: ${0} [-v|--verbose]" >&2
       exit 2
       ;;
   esac
