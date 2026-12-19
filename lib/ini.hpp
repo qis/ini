@@ -346,6 +346,16 @@ public:
   ///
   [[nodiscard]] entry_view find(std::string_view name) const;
 
+  /// Returns view to existing entry.
+  ///
+  /// Returns view to an invalid entry if:
+  /// - this section view is not valid (`operator bool` returns false)
+  /// - no entry with name `name` exists
+  ///
+  entry_view operator[](std::string_view name) const {
+    return find(name);
+  }
+
   /// Returns the ASCII-lowercased section name without brackets.
   ///
   /// Returns an empty string view if:
@@ -373,18 +383,11 @@ private:
 // A mutable `[name]` section.
 class INI_API section final : public section_view {
 public:
+  using section_view::find;
+  using section_view::operator[];
+
   /// Constructs an invalid section.
   constexpr section() noexcept = default;
-
-  using section_view::find;
-
-  /// Returns existing entry.
-  ///
-  /// Returns an invalid entry if:
-  /// - this section is not valid (`operator bool` returns false)
-  /// - no entry with name `name` exists
-  ///
-  [[nodiscard]] entry find(std::string_view name);
 
   /// Returns existing entry or appends a missing entry at section end.
   ///
@@ -404,6 +407,14 @@ public:
     }
     return add(name);
   }
+
+  /// Returns existing entry.
+  ///
+  /// Returns an invalid entry if:
+  /// - this section is not valid (`operator bool` returns false)
+  /// - no entry with name `name` exists
+  ///
+  [[nodiscard]] entry find(std::string_view name);
 
   /// Removes entry, including associated leading and in-line comments.
   ///
@@ -449,14 +460,15 @@ public:
 
   ~config();
 
-  /// Returns true if a section with `name` exists.
-  [[nodiscard]] bool contains(std::string_view name) const;
-
-  /// Returns view to existing section, or empty view if missing.
-  [[nodiscard]] section_view find(std::string_view name) const;
-
-  /// Returns existing section, or invalid section if missing.
-  [[nodiscard]] section find(std::string_view name);
+  /// Returns view to existing section.
+  ///
+  /// Returns view to an invalid section if:
+  /// - this section view is not valid (`operator bool` returns false)
+  /// - no section with name `name` exists
+  ///
+  section_view operator[](std::string_view name) const {
+    return find(name);
+  }
 
   /// Returns existing section or appends a missing section at config end.
   ///
@@ -476,6 +488,15 @@ public:
     }
     return add(name);
   }
+
+  /// Returns true if a section with `name` exists.
+  [[nodiscard]] bool contains(std::string_view name) const;
+
+  /// Returns view to existing section, or empty view if missing.
+  [[nodiscard]] section_view find(std::string_view name) const;
+
+  /// Returns existing section, or invalid section if missing.
+  [[nodiscard]] section find(std::string_view name);
 
   /// Removes section, including associated leading and in-line comments.
   ///
@@ -571,7 +592,12 @@ private:
   std::unique_ptr<state> state_{ nullptr };
 };
 
-/// Writes using LF line endings, without UTF-8 BOM and without comments.
+/// Writes entry name and value.
+inline std::ostream& operator<<(std::ostream& os, const entry_view& e) {
+  return os << e.name() << " = " << e.get();
+}
+
+/// Writes config using LF line endings, without UTF-8 BOM and without comments.
 inline std::ostream& operator<<(std::ostream& os, const config& config) {
   [[maybe_unused]] const auto ec = config.save(os, { .comments = false });
   return os;

@@ -695,6 +695,13 @@ TEST_CASE("view") {
   const auto entry = section.find("key");
   CHECK_MESSAGE(static_cast<bool>(entry), "entry view truthy");
   CHECK_MESSAGE(entry.get() == "value", "entry view value");
+
+  CHECK_MESSAGE(cc["sec"].name() == "sec", "const config operator[]");
+  CHECK_MESSAGE(section["key"].get() == "value", "const section operator[]");
+
+  std::ostringstream out;
+  out << entry;
+  CHECK_MESSAGE(out.str() == "key = value", "entry view stream output");
 }
 
 TEST_CASE("case insensitive") {

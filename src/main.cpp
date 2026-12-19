@@ -1,4 +1,3 @@
-#include <stdio.h>
 #include <cstdlib>
 import ini;
 import std;
@@ -8,7 +7,7 @@ int main(int argc, char* argv[]) {
   if (argc > 1 && !config.load(argv[1])) {
     if (argc > 2) {
       if (const auto ec = config.save(argv[2])) {
-        std::println(stderr, "Error: {}", ec.message());
+        std::cerr << "Error: " << ec.message() << '\n';
         return EXIT_FAILURE;
       }
     } else {
