@@ -51,7 +51,7 @@ target_link_libraries(ini PRIVATE ini::utf8proc)
 add_library(ini::ini ALIAS ini)
 
 if(INI_BUILD_TOOLS)
-  add_executable(ini-format src/format.cpp)
+  add_executable(ini-format src/main.cpp)
   target_link_libraries(ini-format PRIVATE ini::ini)
 endif()
 

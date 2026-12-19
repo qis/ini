@@ -1,4 +1,4 @@
-#include <cstdio>
+#include <stdio.h>
 #include <cstdlib>
 import ini;
 import std;

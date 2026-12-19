@@ -1,7 +1,7 @@
 local dap = require("dap")
 
 local server = "localhost:1234"
-local remote = "D:\\Projects\\kov"
+local remote = "D:\\Projects\\ini"
 
 dap.adapters.lldb = {
   type = "executable",
