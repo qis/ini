@@ -6,11 +6,11 @@ RES=$(dirname "${SCRIPT}")
 INI=$(dirname "${RES}")
 cd "${INI}" || exit 1
 
-all=0
+verbose=0
 for arg in "$@"; do
   case "${arg}" in
     -v|--verbose)
-      all=1
+      verbose=1
       ;;
     *)
       echo "unknown argument: ${arg}" >&2
@@ -49,7 +49,7 @@ find lib src -type f \
     "${clang_format}" -i "${file}"
     if [ "${before}" != "$(mtime "${file}")" ]; then
       printf '[x] %s\n' "${file}"
-    elif [ "${all}" -eq 1 ]; then
+    elif [ "${verbose}" -eq 1 ]; then
       printf '[ ] %s\n' "${file}"
     fi
   done
